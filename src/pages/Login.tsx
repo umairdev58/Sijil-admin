@@ -18,7 +18,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (user) return <Navigate to="/organizations" replace />
+  if (user) return <Navigate to="/" replace />
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -26,7 +26,7 @@ export default function Login() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate('/organizations', { replace: true })
+      navigate('/', { replace: true })
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : 'Unable to sign in.')
     } finally {

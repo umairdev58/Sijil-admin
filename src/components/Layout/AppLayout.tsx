@@ -1,7 +1,21 @@
-import { Logout, Apartment } from '@mui/icons-material'
+import {
+  Apartment,
+  DashboardOutlined,
+  History,
+  ManageAccounts,
+  Security,
+} from '@mui/icons-material'
 import { Box, Button, Typography } from '@mui/material'
-import { Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+
+const navItems = [
+  { to: '/', label: 'Dashboard', icon: <DashboardOutlined fontSize="small" />, end: true },
+  { to: '/organizations', label: 'Organizations', icon: <Apartment fontSize="small" /> },
+  { to: '/audit-logs', label: 'Audit log', icon: <History fontSize="small" /> },
+  { to: '/superadmins', label: 'Superadmins', icon: <Security fontSize="small" /> },
+  { to: '/account', label: 'Account', icon: <ManageAccounts fontSize="small" /> },
+]
 
 export default function AppLayout() {
   const { user, logout } = useAuth()
@@ -18,7 +32,7 @@ export default function AppLayout() {
             <Typography sx={{ fontWeight: 700 }}>{user?.name}</Typography>
             <Typography variant="caption" color="text.secondary">{user?.email}</Typography>
           </Box>
-          <Button color="inherit" startIcon={<Logout />} onClick={logout}>
+          <Button color="inherit" onClick={logout}>
             Sign out
           </Button>
         </Box>
@@ -26,10 +40,17 @@ export default function AppLayout() {
 
       <Box className="app-body">
         <Box component="nav" className="side-nav" aria-label="Admin navigation">
-          <Box className="nav-item nav-item-active">
-            <Apartment fontSize="small" />
-            Organizations
-          </Box>
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) => `nav-item${isActive ? ' nav-item-active' : ''}`}
+            >
+              {item.icon}
+              {item.label}
+            </NavLink>
+          ))}
         </Box>
         <Box component="main" className="page-content">
           <Outlet />

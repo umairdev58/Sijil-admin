@@ -2,8 +2,13 @@ import { Box, CircularProgress, CssBaseline, ThemeProvider, createTheme } from '
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/Layout/AppLayout'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import Account from './pages/Account'
+import AuditLogs from './pages/AuditLogs'
+import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
+import OrganizationDetail from './pages/OrganizationDetail'
 import Organizations from './pages/Organizations'
+import Superadmins from './pages/Superadmins'
 
 const theme = createTheme({
   palette: {
@@ -54,10 +59,15 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route element={<RequireSuperadmin />}>
               <Route element={<AppLayout />}>
+                <Route path="/" element={<Dashboard />} />
                 <Route path="/organizations" element={<Organizations />} />
+                <Route path="/organizations/:id" element={<OrganizationDetail />} />
+                <Route path="/audit-logs" element={<AuditLogs />} />
+                <Route path="/superadmins" element={<Superadmins />} />
+                <Route path="/account" element={<Account />} />
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/organizations" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>
       </BrowserRouter>

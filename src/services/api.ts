@@ -1,11 +1,16 @@
 import axios from 'axios'
 import type {
+  AuditLog,
   AuthResponse,
+  DashboardStats,
+  ImpersonationResponse,
   Organization,
   OrganizationFormValues,
   OrganizationListResponse,
   OrganizationStatus,
   Superadmin,
+  TenantUser,
+  TenantUserRole,
 } from '../types'
 
 const api = axios.create({
@@ -38,6 +43,12 @@ export function getApiError(error: unknown, fallback: string) {
   return fallback
 }
 
+function omitEmptyStrings(values: object) {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== '' && value !== undefined),
+  )
+}
+
 export async function login(email: string, password: string) {
   const { data } = await api.post<AuthResponse>('/auth/login', { email, password })
   return data
@@ -48,38 +59,67 @@ export async function getCurrentUser() {
   return data.data
 }
 
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const { data } = await api.post<{ success: boolean; message: string }>('/auth/change-password', {
+    currentPassword,
+    newPassword,
+  })
+  return data
+}
+
+export async function getDashboardStats() {
+  const { data } = await api.get<{ data: DashboardStats }>('/platform/stats')
+  return data.data
+}
+
 export async function listOrganizations(params: {
   page: number
   limit: number
   search?: string
   status?: OrganizationStatus | ''
+  plan?: string
 }) {
   const { data } = await api.get<OrganizationListResponse>('/platform/organizations', { params })
   return data
 }
 
-function omitEmptyStrings(values: object) {
-  return Object.fromEntries(
-    Object.entries(values).filter(([, value]) => value !== '' && value !== undefined),
-  )
+export async function getOrganization(id: string) {
+  const { data } = await api.get<{ data: Organization }>(`/platform/organizations/${id}`)
+  return data.data
 }
 
 export async function createOrganization(values: OrganizationFormValues) {
+  const payload = {
+    ...omitEmptyStrings(values),
+    seatLimit: Number(values.seatLimit) || 25,
+  }
   const { data } = await api.post<{ organization: Organization }>(
     '/platform/organizations',
-    omitEmptyStrings(values),
+    payload,
   )
   return data.organization
 }
 
-export async function updateOrganization(id: string, values: Partial<OrganizationFormValues>) {
-  const { adminName, adminEmail, adminPassword, ...organizationFields } = values
+export async function updateOrganization(id: string, values: Partial<OrganizationFormValues> & {
+  branding?: Organization['branding']
+  logoUrl?: string
+  plan?: string
+  seatLimit?: number
+}) {
+  const { adminName, adminEmail, adminPassword, ...organizationFields } = values as OrganizationFormValues & {
+    branding?: Organization['branding']
+  }
   void adminName
   void adminEmail
   void adminPassword
+  const payload = omitEmptyStrings({
+    ...organizationFields,
+    ...(values.seatLimit !== undefined ? { seatLimit: Number(values.seatLimit) } : {}),
+    ...(values.branding !== undefined ? { branding: values.branding } : {}),
+  })
   const { data } = await api.patch<{ data: Organization }>(
     `/platform/organizations/${id}`,
-    omitEmptyStrings(organizationFields),
+    payload,
   )
   return data.data
 }
@@ -94,4 +134,100 @@ export async function setOrganizationStatus(id: string, status: OrganizationStat
     { status },
   )
   return data.data
+}
+
+export async function listOrganizationUsers(
+  orgId: string,
+  params: { page?: number; limit?: number; search?: string; role?: string; status?: string } = {},
+) {
+  const { data } = await api.get<{
+    data: TenantUser[]
+    pagination: { page: number; limit: number; total: number }
+  }>(`/platform/organizations/${orgId}/users`, { params })
+  return data
+}
+
+export async function createOrganizationUser(
+  orgId: string,
+  values: {
+    name: string
+    email: string
+    password: string
+    role?: TenantUserRole
+    department?: string
+    position?: string
+  },
+) {
+  const { data } = await api.post<{ data: TenantUser }>(
+    `/platform/organizations/${orgId}/users`,
+    values,
+  )
+  return data.data
+}
+
+export async function updateOrganizationUser(
+  orgId: string,
+  userId: string,
+  values: Partial<Pick<TenantUser, 'name' | 'email' | 'department' | 'position' | 'role' | 'isActive'>>,
+) {
+  const { data } = await api.patch<{ data: TenantUser }>(
+    `/platform/organizations/${orgId}/users/${userId}`,
+    values,
+  )
+  return data.data
+}
+
+export async function setOrganizationUserActive(orgId: string, userId: string, isActive: boolean) {
+  const { data } = await api.patch<{ data: TenantUser }>(
+    `/platform/organizations/${orgId}/users/${userId}/status`,
+    { isActive },
+  )
+  return data.data
+}
+
+export async function resetOrganizationUserPassword(orgId: string, userId: string, newPassword: string) {
+  const { data } = await api.post<{ success: boolean; message: string }>(
+    `/platform/organizations/${orgId}/users/${userId}/reset-password`,
+    { newPassword },
+  )
+  return data
+}
+
+export async function impersonateOrganizationUser(orgId: string, userId: string) {
+  const { data } = await api.post<ImpersonationResponse>(
+    `/platform/organizations/${orgId}/users/${userId}/impersonate`,
+  )
+  return data
+}
+
+export async function listSuperadmins() {
+  const { data } = await api.get<{ data: Superadmin[] }>('/platform/superadmins')
+  return data.data
+}
+
+export async function createSuperadmin(values: { name: string; email: string; password: string }) {
+  const { data } = await api.post<{ data: Superadmin }>('/platform/superadmins', values)
+  return data.data
+}
+
+export async function setSuperadminActive(id: string, isActive: boolean) {
+  const { data } = await api.patch<{ data: Superadmin }>(`/platform/superadmins/${id}/status`, {
+    isActive,
+  })
+  return data.data
+}
+
+export async function listAuditLogs(params: {
+  page?: number
+  limit?: number
+  action?: string
+  resourceType?: string
+  organizationId?: string
+  search?: string
+}) {
+  const { data } = await api.get<{
+    data: AuditLog[]
+    pagination: { page: number; limit: number; total: number }
+  }>('/platform/audit-logs', { params })
+  return data
 }

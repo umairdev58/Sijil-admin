@@ -46,8 +46,10 @@ import {
 import type {
   Organization,
   OrganizationFormValues,
+  OrganizationPlan,
   OrganizationStatus,
 } from '../types'
+import { Link as RouterLink } from 'react-router-dom'
 
 const EMPTY_FORM: OrganizationFormValues = {
   name: '',
@@ -60,6 +62,8 @@ const EMPTY_FORM: OrganizationFormValues = {
   email: '',
   website: '',
   logoUrl: '',
+  plan: 'standard',
+  seatLimit: 25,
   adminName: '',
   adminEmail: '',
   adminPassword: '',
@@ -98,12 +102,14 @@ function OrganizationDialog({
             email: organization.email,
             website: organization.website,
             logoUrl: organization.logoUrl,
+            plan: organization.plan || 'standard',
+            seatLimit: organization.seatLimit || 25,
           }
         : EMPTY_FORM,
     )
   }, [open, organization])
 
-  function updateField(field: keyof OrganizationFormValues, value: string) {
+  function updateField(field: keyof OrganizationFormValues, value: string | number) {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
@@ -113,8 +119,14 @@ function OrganizationDialog({
     setSaving(true)
     try {
       if (organization) {
-        const { adminName, adminEmail, adminPassword, ...organizationFields } = values
-        await updateOrganization(organization._id, organizationFields)
+        const { adminName, adminEmail, adminPassword, seatLimit, ...organizationFields } = values
+        void adminName
+        void adminEmail
+        void adminPassword
+        await updateOrganization(organization._id, {
+          ...organizationFields,
+          seatLimit: Number(seatLimit) || 25,
+        })
         onSaved(`${values.name} was updated.`)
       } else {
         await createOrganization(values)
@@ -150,6 +162,25 @@ function OrganizationDialog({
               <TextField label="Website" value={values.website} onChange={(e) => updateField('website', e.target.value)} />
               <TextField label="Logo URL" value={values.logoUrl} onChange={(e) => updateField('logoUrl', e.target.value)} className="span-two" />
               <TextField label="Address" value={values.address} onChange={(e) => updateField('address', e.target.value)} multiline minRows={2} className="span-two" />
+              <FormControl>
+                <InputLabel>Plan</InputLabel>
+                <Select
+                  label="Plan"
+                  value={values.plan}
+                  onChange={(e) => updateField('plan', e.target.value as OrganizationPlan)}
+                >
+                  <MenuItem value="free">Free</MenuItem>
+                  <MenuItem value="standard">Standard</MenuItem>
+                  <MenuItem value="enterprise">Enterprise</MenuItem>
+                </Select>
+              </FormControl>
+              <TextField
+                label="Seat limit"
+                type="number"
+                value={values.seatLimit}
+                onChange={(e) => updateField('seatLimit', Number(e.target.value))}
+                slotProps={{ htmlInput: { min: 1 } }}
+              />
             </Box>
           </Box>
 
@@ -323,6 +354,7 @@ export default function Organizations() {
           <TableHead>
             <TableRow>
               <TableCell>Organization</TableCell>
+              <TableCell>Plan</TableCell>
               <TableCell>Contact</TableCell>
               <TableCell>TRN</TableCell>
               <TableCell>Status</TableCell>
@@ -332,15 +364,22 @@ export default function Organizations() {
           </TableHead>
           <TableBody>
             {loading ? (
-              <TableRow><TableCell colSpan={6} align="center" className="table-state"><CircularProgress size={28} /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} align="center" className="table-state"><CircularProgress size={28} /></TableCell></TableRow>
             ) : organizations.length === 0 ? (
-              <TableRow><TableCell colSpan={6} align="center" className="table-state">No organizations match this view.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} align="center" className="table-state">No organizations match this view.</TableCell></TableRow>
             ) : organizations.map((organization) => (
               <TableRow key={organization._id} hover>
                 <TableCell>
-                  <Typography sx={{ fontWeight: 750 }}>{organization.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">/{organization.slug}</Typography>
+                  <Typography
+                    component={RouterLink}
+                    to={`/organizations/${organization._id}`}
+                    sx={{ fontWeight: 750, color: 'primary.main', textDecoration: 'none' }}
+                  >
+                    {organization.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>/{organization.slug}</Typography>
                 </TableCell>
+                <TableCell>{organization.plan || 'standard'}</TableCell>
                 <TableCell>
                   <Typography variant="body2">{organization.email || '—'}</Typography>
                   <Typography variant="caption" color="text.secondary">{organization.phone}</Typography>
@@ -379,6 +418,13 @@ export default function Organizations() {
       )}
 
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+        <MenuItem
+          component={RouterLink}
+          to={actionTarget ? `/organizations/${actionTarget._id}` : '#'}
+          onClick={() => setMenuAnchor(null)}
+        >
+          Open details
+        </MenuItem>
         <MenuItem onClick={openEdit}><EditOutlined fontSize="small" /> Edit details</MenuItem>
         {actionTarget?.status === 'active' ? (
           <MenuItem
